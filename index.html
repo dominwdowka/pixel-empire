@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Empire</title>
+<style>
+*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at top,#262444,#101123 75%);min-height:100vh;color:#fff4db;font:16px system-ui;margin:auto;padding:5vh 4%;max-width:1150px}
+header,section,button,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1,h2,b,strong{font-family:monospace}h1{font-size:clamp(22px,4vw,36px);letter-spacing:-1px;text-shadow:0 4px #703856}
+em,strong,button b{color:#ffd365;font-style:normal}
+small,footer{color:#b9bbda;font-size:13px}
+main{display:grid;grid-template-columns:1.75fr 1fr;gap:22px;margin:18px 0}
+article,aside{background:#1d203b;border:2px solid #44496b;border-radius:14px;overflow:hidden;box-shadow:0 6px #090b19}
+section,aside{padding:20px}
+strong{font-size:30px;display:block}
+button{color:inherit;background:#303554;border:2px solid #50577e;border-radius:9px;cursor:pointer;width:100%;padding:14px;text-align:left;font:bold 16px system-ui;touch-action:manipulation;user-select:none}
+button:enabled:hover{border-color:#ffda79}button:enabled:active{transform:translateY(2px)}
+button:disabled{background:#232641;border-color:#353957;cursor:default}
+button:disabled b{color:#aaaecb}
+#world{position:relative;padding:0;border:0;border-radius:0;justify-content:center;overflow:hidden}
+canvas{width:100%;image-rendering:pixelated}
+#world span{position:absolute;bottom:7%;background:#ffcf61;color:#372034;padding:10px 18px;box-shadow:0 4px #ad5934;border:2px solid #fff4ad;border-radius:6px}
+i{position:absolute;pointer-events:none;color:#fff8b2;font:900 24px monospace;text-shadow:2px 2px #421831;animation:rise .75s forwards}
+@keyframes rise{to{transform:translateY(-65px);opacity:0}}
+h2{margin:0 0 15px;font-size:22px}
+aside button{margin:10px 0}aside small{display:block;font-weight:400;margin-top:3px}
+progress{width:100%;accent-color:#66e6b1;height:14px}
+#awards{color:#74e9ba;line-height:1.7}
+@media(max-width:780px){main{grid-template-columns:1fr}body{padding-top:10px}section{padding:14px}header small{max-width:100px}}
+</style>
+<header><h1>♛ PIXEL <em>EMPIRE</em></h1><small id="save">Automatické ukládání</small></header>
+<main><article>
+<section><div><small>POKLADNA</small><strong id="gold"></strong></div><div><small>ZA SEKUNDU</small><strong id="rate"></strong></div></section>
+<button id="world"><canvas width="240" height="128"></canvas><span id="tap"></span></button>
+<section><div style="width:100%"><footer><b id="rank"></b><small id="goal"></small></footer><progress id="bar"></progress><br><small id="tip"></small></div></section>
+</article><aside><h2>Vylepšení</h2><div id="store"></div><hr style="border:1px solid #353957;margin:22px 0"><h2>Trofeje</h2><small id="awards"></small></aside></main>
+<footer>Pixel Empire v1.0 <small>◆ = zlatá mince</small></footer>
+<script>
+const $=id=>document.getElementById(id)
+const shop=[
+ ['Farma',10,1,'🌾'],['Nástroje',30,2,'🔨'],
+ ['Zlatý důl',100,12,'⛏️'],['Tržiště',600,85,'⛺']
+]
+const stages=['Osada','Vesnice','Město','Království','Císařství']
+const limits=[0,50,300,2000,10000]
+const key='pixelEmpire1'
+let s={gold:0,total:0,n:[0,0,0,0],clicks:0}
+try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(s))}
+ catch{$('save').textContent='Ukládání není dostupné'}
+}
+const fmt=x=>Math.floor(x).toLocaleString('cs-CZ')
+const income=()=>s.n[0]+12*s.n[2]+85*s.n[3]
+const power=()=>1+2*s.n[1]
+const cost=i=>Math.ceil(shop[i][1]*(i===1?1.65:1.28)**s.n[i])
+const buttons=shop.map(([name,base,gain,icon],i)=>{
+ const btn=document.createElement('button')
+ $('store').append(btn)
+ btn.onclick=()=>{
+  if(s.gold<cost(i))return
+  s.gold-=cost(i)
+  s.n[i]++
+  render()
+  save()
+ }
+ return btn
+})
+function earn(amount){
+ s.gold+=amount
+ s.total+=amount
+ render()
+}
+$('world').onclick=e=>{
+ const pop=document.createElement('i')
+ const box=$('world').getBoundingClientRect()
+ pop.textContent='+'+power()
+ pop.style.left=(e.detail?Math.max(4,Math.min(box.width-55,e.clientX-box.left)):box.width/2)+'px'
+ pop.style.top=(e.detail?Math.max(45,e.clientY-box.top-25):box.height/2)+'px'
+ $('world').append(pop)
+ setTimeout(()=>pop.remove(),760)
+ s.clicks++
+ earn(power())
+ save()
+}
+let scene=''
+function render(){
+ const level=limits.filter(x=>s.total>=x).length-1
+ const next=limits[level+1]
+ $('gold').textContent='◆ '+fmt(s.gold)
+ $('rate').textContent='+'+fmt(income())
+ $('tap').textContent='Získat +'+power()+' ◆'
+ $('rank').textContent=stages[level]
+ $('goal').textContent=next?fmt(s.total)+' / '+fmt(next)+' ◆':'♛ Vyhráno!'
+ $('bar').max=next||10000
+ $('bar').value=s.total
+ $('tip').textContent=!income()?'Klikni na krajinu a kup první farmu za 10 ◆.':next?'Další úroveň · '+stages[level+1]+' · počítají se i utracené mince.':'Tvoje říše dosáhla vrcholu. Můžeš stavět dál!'
+ buttons.forEach((b,i)=>{
+  const [name,base,gain,icon]=shop[i]
+  b.disabled=s.gold<cost(i)
+  b.innerHTML='<span>'+icon+' '+name+' × '+s.n[i]+'<small>+'+gain+' ◆ za '+(i===1?'kliknutí':'sekundu')+'</small></span><b>'+fmt(cost(i))+' ◆</b>'
+ })
+ $('awards').innerHTML=[[s.n[0],'První farma'],[s.clicks>=50,'50 kliknutí'],[s.n.every(Boolean),'Všechna vylepšení'],[level===4,'Císařská koruna']].map(([ok,label])=>ok?'★ '+label:'<small>☆ '+label+'</small>').join('<br>')
+ const id=level+'-'+s.n.join()
+ if(scene!==id){draw(level);scene=id}
+}
+</script>
+<script>
+function draw(level){
+ const c=document.querySelector('canvas').getContext('2d')
+ function r(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ const dark='#34233e',red='#c63e50',cream='#ffdfa1'
+ ;['#7467be','#b882c2','#f4969a','#ffbd82','#ffda91'].forEach((a,i)=>r(0,i*14,240,14,a))
+ for(let i=-13;i<=13;i++){
+  const w=Math.round(Math.sqrt(180-i*i))
+  r(177-w,30+i,2*w,1,'#ffefad')
+ }
+ for(const [x,y] of [[11,22],[55,13],[148,37],[205,18]]){
+  r(x,y,30,2,'#ffd3bf');r(x+6,y-2,15,2,'#ffd3bf');r(x+10,y-4,6,2,'#ffd3bf')
+ }
+ for(let x=0;x<240;x+=2){
+  const y=38+Math.floor(Math.abs(x%76-38)*.78)
+  r(x,y,2,80,x%76<38?'#8660a0':'#624c91')
+  if(y<45)r(x,y,2,4,'#ffc4b5')
+  r(x,Math.floor(61+6*Math.sin(x/11)),2,60,'#424878')
+ }
+ r(0,75,240,53,'#468166');r(0,85,240,43,'#85b451')
+ for(let j=0;j<320;j++)r(j*73%240,86+j*j%42,3,1,j%2?'#b9d65e':'#679846')
+ for(let j=0;j<46;j++)r(115-Math.floor(j/3)+Math.floor(6*Math.sin(j/7)),83+j,10+Math.floor(j*.6),1,'#efbb73')
+ function roof(x,y,w,color){
+  for(let j=0;j<w;j++){r(x-j,y+j,2*j+1,1,dark);if(j>1)r(x-j+2,y+j,2*j-3,1,color)}
+  r(x-w,y+w,2*w+1,2,dark)
+ }
+ function tree(x,y){
+  r(x-1,y-7,3,8,dark)
+  for(let j=0;j<3;j++)roof(x,y-24+j*5,7+j,'#23605a')
+ }
+ for(let i=0;i<17;i++)tree(i*16,80+i%3*3)
+ function tower(x,y,h,color){
+  r(x-9,y-h,19,h,dark);r(x-7,y-h,15,h-2,cream);r(x+3,y-h,5,h-2,'#cb8268')
+  r(x-2,y-h+5,4,7,dark);r(x-1,y-h+6,2,4,'#ffb738')
+  roof(x,y-h-10,11,color)
+ }
+ if(level>=2){tower(105,84,29,red);tower(135,84,29,red)}
+ if(level>=3){tower(93,87,38,red);tower(147,87,38,red)}
+ const h=21+level*7
+ r(120,55-level*7,1,16,dark);r(121,55-level*7,12,6,level===4?'#ffe354':red)
+ tower(120,88,h,level===4?'#ec9c2c':red)
+ r(116,78,9,10,dark);r(118,80,5,8,'#884441')
+ for(let j=0;j<level;j++)tower([74,166,55,185][j],94,16,'#dc6045')
+ if(s.n[0])for(let i=0;i<8;i++){r(32+i*5,98,4,12,'#ba6936');r(32+i*5,97,3,10,'#ffcf49')}
+ if(s.n[2]){roof(204,73,16,'#6b6076');r(198,84,13,9,dark);r(197,82,15,2,cream)}
+ if(s.n[3])for(let i=0;i<6;i++){r(151+i*5,99,5,12,'#894437');r(151+i*5,94,5,8,i%2?cream:red)}
+ for(const x of [3,20,225,237])tree(x,104+x%8)
+}
+render()
+let last=Date.now()
+setInterval(()=>{
+ const now=Date.now(),seconds=Math.floor((now-last)/1000)
+ if(seconds>0){last+=seconds*1000;if(income()){earn(seconds*income());save()}}
+},250)
+</script></html>
